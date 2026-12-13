@@ -16,7 +16,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.khimmyy.fastr"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -26,6 +27,16 @@
       "expo-router",
       "expo-notifications"
     ],
-    "scheme": "fastr"
+    "scheme": "fastr",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ec52fe3b-0cfd-4fb1-9481-0c0cf75377be"
+      }
+    }
   }
 }

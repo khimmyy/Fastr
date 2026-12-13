@@ -24,6 +24,25 @@ npx expo start
 
 Scan the QR code with Expo Go on your phone, or press `a` for an Android emulator or `w` for the web.
 
+## Install on an Android phone
+
+Builds run in the cloud with [EAS Build](https://docs.expo.dev/build/introduction/), configured in `eas.json`. You need a free expo.dev account.
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build --platform android --profile preview
+```
+
+When the build finishes, open the link it prints on your phone, download the APK and install it (allow installing from unknown sources when Android asks). To update, build again and install over the old app; your data stays on the phone.
+
+Build profiles in `eas.json`:
+
+- `preview`: an APK to install directly on your own phone.
+- `production`: an app bundle for the Google Play Store, with the version code increased automatically.
+- `development`: a development build. It needs `expo-dev-client` installed first (`npx expo install expo-dev-client`).
+
+The Android package name is `com.khimmyy.fastr` (in `app.json`). It can't be changed once the app is on the Play Store.
+
 ## Scripts
 
 - `npm start`: start the Expo dev server
