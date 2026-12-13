@@ -54,12 +54,3 @@ export function eatingWindowHours(fastHours: number): number | null {
   return fastHours < 24 ? 24 - fastHours : null;
 }
 
-/** Rough description of what tends to happen at each point of a fast. */
-export function fastingPhase(elapsedHours: number): { title: string; detail: string } {
-  if (elapsedHours < 4) return { title: 'Digesting', detail: 'Blood sugar rises, then settles.' };
-  if (elapsedHours < 8) return { title: 'Blood sugar normalizing', detail: 'Insulin levels start to drop.' };
-  if (elapsedHours < 12) return { title: 'Switching fuel', detail: 'Your body begins using stored glycogen.' };
-  if (elapsedHours < 18) return { title: 'Fat burning', detail: 'Glycogen runs low; fat use increases.' };
-  if (elapsedHours < 24) return { title: 'Ketosis', detail: 'Ketone levels begin to rise.' };
-  return { title: 'Deep fast', detail: 'Extended fast. Listen to your body.' };
-}

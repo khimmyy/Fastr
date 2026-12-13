@@ -10,7 +10,8 @@ The home screen (Fast tab). Lets the user pick a fasting plan, choose when the f
   - **Pick a time → Today:** a future time schedules the fast and shows a "Starts in" countdown, with **Start now** and **Cancel** buttons.
   - **Pick a time → Yesterday:** back-dates a fast that already began (for example, "I stopped eating at 8 PM last night").
   - A summary line shows the start and goal times before starting.
-- **Follow the fast:** a progress ring with elapsed time, percent, and time left; start and goal times; and a fasting stage (Digesting, Blood sugar normalizing, Switching fuel, Fat burning, Ketosis, Deep fast).
+- **Follow the fast:** a progress ring with elapsed time, percent, and time left; start and goal times; and the current fasting stage (Digesting, Blood sugar normalizing, Switching fuel, Fat burning, Ketosis, Deep fast). Tapping the stage opens its learn card (see [fasting-stages.md](fasting-stages.md)).
+- **Before a fast:** a **What happens during a fast?** link under the ring opens the learn cards.
 - **Past the goal:** the ring turns amber and keeps counting ("+1h 20m past goal"). The button becomes **Finish fast**.
 - **End early:** **End fast** asks for confirmation when the goal isn't reached yet.
 - **Recent fasts:** the last 5, with duration, goal, date and times, and a check mark when the goal was met.
@@ -19,7 +20,8 @@ The home screen (Fast tab). Lets the user pick a fasting plan, choose when the f
 
 - `src/app/(tabs)/index.tsx`: the screen (`TimerCard`, start-time card, `PlanPicker`, `FastReminders`, `History`).
 - `src/state/FastingContext.tsx`: state and actions (`startFast`, `endFast`, `selectPlan`, `setCustomHours`).
-- `src/lib/plans.ts`: `PLANS`, custom limits, `eatingWindowHours`, `fastingPhase`.
+- `src/lib/plans.ts`: `PLANS`, custom limits, `eatingWindowHours`.
+- `src/lib/stages.ts`: fasting stages (`stageAt`), shared with the learn cards.
 - `src/components/ProgressRing.tsx`, `src/components/TimePicker.tsx`.
 - `src/lib/useNow.ts`: re-renders the timer every second.
 
@@ -53,3 +55,4 @@ AsyncStorage key `fasting:v1`:
 - 2026-12-13: Created with plans, custom hours, now/scheduled/back-dated starts, stages, and recent fasts.
 - 2026-12-13: History limit raised from 30 to 400 fasts for Progress stats.
 - 2026-12-13: Idle screen shows the eating-window countdown; **Start now** on a scheduled fast replaces it directly.
+- 2026-12-14: Stage comes from `stageAt` in `src/lib/stages.ts` (was `fastingPhase`); the stage block and a new idle-screen link open the learn cards.

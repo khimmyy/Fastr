@@ -8,6 +8,7 @@ Each feature has a context file in [`docs/context`](docs/context/README.md) with
 
 - **Fasting timer** ([context](docs/context/fasting-timer.md)): preset plans (12:12, 14:10, 16:8, 18:6, 20:4, OMAD) or a custom 1–72 hour fast. Start now, schedule a start time, or back-date a fast you already began. Shows progress, time left, fasting stage, and recent fasts.
 - **Eating window & fasting reminders** ([context](docs/context/eating-window-reminders.md)): after a fast, a countdown shows when your eating window closes. Optional reminders before your fast ends, before your eating window closes, and when it closes (15m, 30m or 1h ahead).
+- **Fasting stages** ([context](docs/context/fasting-stages.md)): tap the stage on the timer, or **What happens during a fast?**, to read what tends to happen in your body at each stage, how you may feel, and tips.
 - **Personalized plan** ([context](docs/context/personalization.md)): answer a few questions (experience, goal, usual last meal) to get a recommended plan and start time.
 - **Water tracking & reminders** ([context](docs/context/water-tracking.md)): log cups (150–500 ml) against a daily goal, see today's log, and get hydration reminders at a chosen interval within your active hours.
 - **Progress** ([context](docs/context/progress.md)): current and best fasting streaks, a weekly fasting chart, totals, water goal days, and milestones.
@@ -35,8 +36,9 @@ src/
   app/              Screens (Expo Router)
     (tabs)/         Fast, Water and Progress tabs
     personalize.tsx Personalized plan (modal)
+    learn.tsx       Fasting stages learn cards (modal)
   components/       Shared UI (progress ring, time picker, bar chart, buttons)
-  lib/              Plans, stats, time helpers, notifications, storage
+  lib/              Plans, fasting stages, stats, time helpers, notifications, storage
   state/            Fasting and water state (saved on device)
 docs/
   context/          One context file per feature

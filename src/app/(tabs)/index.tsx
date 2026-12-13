@@ -12,10 +12,10 @@ import {
   CUSTOM_MIN_HOURS,
   CUSTOM_PLAN_ID,
   eatingWindowHours,
-  fastingPhase,
   PLANS,
 } from '../../lib/plans';
 import { notificationsSupported } from '../../lib/notifications';
+import { stageAt } from '../../lib/stages';
 import { colors, radius, spacing } from '../../lib/theme';
 import {
   atMinutes,
@@ -163,6 +163,15 @@ function TimerCard({ now }: { now: number }) {
         <Text style={styles.ready}>
           {closed ? 'Eating window closed. Time to start your fast' : 'Ready when you are'}
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/learn')}
+          hitSlop={8}
+          style={styles.learnLink}
+        >
+          <Ionicons name="book-outline" size={16} color={colors.primary} />
+          <Text style={styles.learnLinkText}>What happens during a fast?</Text>
+        </Pressable>
       </Card>
     );
   }
@@ -194,7 +203,7 @@ function TimerCard({ now }: { now: number }) {
 
   const elapsed = now - active.startAt;
   const reached = elapsed >= goalMs;
-  const phase = fastingPhase(elapsed / HOUR);
+  const stage = stageAt(elapsed / HOUR);
   const percent = Math.min(100, Math.floor((elapsed / goalMs) * 100));
 
   const onEnd = () => {
@@ -214,10 +223,19 @@ function TimerCard({ now }: { now: number }) {
           {reached ? `+${formatShortDuration(elapsed - goalMs)} past goal` : `${formatShortDuration(endAt - now)} left`}
         </Text>
       </ProgressRing>
-      <View style={styles.phase}>
-        <Text style={styles.phaseTitle}>{phase.title}</Text>
-        <Text style={styles.phaseDetail}>{phase.detail}</Text>
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${stage.title}: ${stage.summary} Learn more`}
+        onPress={() => router.push({ pathname: '/learn', params: { stage: stage.id, current: stage.id } })}
+        style={({ pressed }) => [styles.phase, pressed && { opacity: 0.6 }]}
+      >
+        <View style={styles.phaseTitleRow}>
+          <Ionicons name={stage.icon} size={18} color={colors.primary} />
+          <Text style={styles.phaseTitle}>{stage.title}</Text>
+        </View>
+        <Text style={styles.phaseDetail}>{stage.summary}</Text>
+        <Text style={styles.learnMore}>Learn more ›</Text>
+      </Pressable>
       <TimesRow startAt={active.startAt} endAt={endAt} now={now} />
       <Button
         label={reached ? 'Finish fast' : 'End fast'}
@@ -419,7 +437,11 @@ const styles = StyleSheet.create({
   ringBig: { fontSize: 40, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
   ringSub: { fontSize: 14, color: colors.muted, textAlign: 'center' },
   ready: { fontSize: 15, color: colors.muted },
-  phase: { alignItems: 'center' },
+  phase: { alignItems: 'center', paddingVertical: spacing(1), paddingHorizontal: spacing(3) },
+  phaseTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(1.5) },
+  learnMore: { fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: spacing(1) },
+  learnLink: { flexDirection: 'row', alignItems: 'center', gap: spacing(1.5) },
+  learnLinkText: { fontSize: 14, fontWeight: '600', color: colors.primary },
   phaseTitle: { fontSize: 16, fontWeight: '700', color: colors.primary },
   phaseDetail: { fontSize: 13, color: colors.muted, marginTop: 2, textAlign: 'center' },
   times: {
