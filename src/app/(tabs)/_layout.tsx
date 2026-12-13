@@ -29,6 +29,14 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="water-outline" size={size} color={color as string} />,
         }}
       />
+      <Tabs.Screen
+        name="progress"
+        options={{
+          title: 'Progress',
+          tabBarActiveTintColor: colors.primary,
+          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart-outline" size={size} color={color as string} />,
+        }}
+      />
     </Tabs>
   );
 }

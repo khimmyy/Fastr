@@ -26,7 +26,8 @@ const DEFAULTS: FastingData = {
 
 const START_ID = 'fast-start';
 const END_ID = 'fast-end';
-const HISTORY_LIMIT = 30;
+/** Enough for a year of daily fasts, for streaks and stats. */
+const HISTORY_LIMIT = 400;
 
 type FastingContextValue = FastingData & {
   hydrated: boolean;

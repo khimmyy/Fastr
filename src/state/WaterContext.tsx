@@ -22,6 +22,8 @@ type WaterData = {
   cupMl: number;
   /** Logs keyed by local day, e.g. "2026-12-13". */
   logsByDay: Record<string, WaterLog[]>;
+  /** The daily goal in effect on each day that has logs, so past days keep their own goal. */
+  goalByDay: Record<string, number>;
   reminders: ReminderSettings;
 };
 
@@ -29,13 +31,18 @@ const DEFAULTS: WaterData = {
   goalMl: 2000,
   cupMl: 250,
   logsByDay: {},
+  goalByDay: {},
   reminders: { enabled: false, intervalMin: 120, startHour: 8, endHour: 21 },
 };
 
-const KEEP_DAYS = 14;
+const KEEP_DAYS = 120;
 
-type WaterContextValue = Omit<WaterData, 'logsByDay'> & {
+export type DayTotal = { day: string; ml: number; goalMl: number };
+
+type WaterContextValue = Omit<WaterData, 'logsByDay' | 'goalByDay'> & {
   hydrated: boolean;
+  /** Intake per day that has logs, oldest first. */
+  dailyTotals: DayTotal[];
   todayLogs: WaterLog[];
   todayMl: number;
   addCup: (ml?: number) => void;
@@ -55,6 +62,18 @@ export function WaterProvider({ children }: { children: ReactNode }) {
   const todayLogs = useMemo(() => data.logsByDay[today] ?? [], [data.logsByDay, today]);
   const todayMl = todayLogs.reduce((sum, l) => sum + l.ml, 0);
 
+  const dailyTotals = useMemo<DayTotal[]>(
+    () =>
+      Object.keys(data.logsByDay)
+        .sort()
+        .map((day) => ({
+          day,
+          ml: data.logsByDay[day].reduce((sum, l) => sum + l.ml, 0),
+          goalMl: data.goalByDay[day] ?? data.goalMl,
+        })),
+    [data.logsByDay, data.goalByDay, data.goalMl],
+  );
+
   // Drop old days so storage does not grow forever.
   useEffect(() => {
     if (!hydrated) return;
@@ -64,6 +83,7 @@ export function WaterProvider({ children }: { children: ReactNode }) {
     setData((d) => ({
       ...d,
       logsByDay: Object.fromEntries(Object.entries(d.logsByDay).filter(([k]) => keep.has(k))),
+      goalByDay: Object.fromEntries(Object.entries(d.goalByDay).filter(([k]) => keep.has(k))),
     }));
   }, [hydrated, data.logsByDay, setData]);
 
@@ -71,7 +91,11 @@ export function WaterProvider({ children }: { children: ReactNode }) {
     (fn: (logs: WaterLog[]) => WaterLog[]) =>
       setData((d) => {
         const key = dayKey();
-        return { ...d, logsByDay: { ...d.logsByDay, [key]: fn(d.logsByDay[key] ?? []) } };
+        return {
+          ...d,
+          logsByDay: { ...d.logsByDay, [key]: fn(d.logsByDay[key] ?? []) },
+          goalByDay: { ...d.goalByDay, [key]: d.goalMl },
+        };
       }),
     [setData],
   );
@@ -92,7 +116,16 @@ export function WaterProvider({ children }: { children: ReactNode }) {
 
   const undoLast = useCallback(() => updateToday((logs) => logs.slice(0, -1)), [updateToday]);
 
-  const setGoalMl = useCallback((goalMl: number) => setData((d) => ({ ...d, goalMl })), [setData]);
+  // Changing the goal also updates today's recorded goal; past days keep theirs.
+  const setGoalMl = useCallback(
+    (goalMl: number) =>
+      setData((d) => {
+        const key = dayKey();
+        const goalByDay = d.logsByDay[key] ? { ...d.goalByDay, [key]: goalMl } : d.goalByDay;
+        return { ...d, goalMl, goalByDay };
+      }),
+    [setData],
+  );
   const setCupMl = useCallback((cupMl: number) => setData((d) => ({ ...d, cupMl })), [setData]);
 
   const updateReminders = useCallback(
@@ -122,6 +155,7 @@ export function WaterProvider({ children }: { children: ReactNode }) {
       cupMl: data.cupMl,
       reminders: data.reminders,
       hydrated,
+      dailyTotals,
       todayLogs,
       todayMl,
       addCup,
@@ -131,7 +165,7 @@ export function WaterProvider({ children }: { children: ReactNode }) {
       setCupMl,
       updateReminders,
     }),
-    [data.goalMl, data.cupMl, data.reminders, hydrated, todayLogs, todayMl, addCup, removeLog, undoLast, setGoalMl, setCupMl, updateReminders],
+    [data.goalMl, data.cupMl, data.reminders, hydrated, dailyTotals, todayLogs, todayMl, addCup, removeLog, undoLast, setGoalMl, setCupMl, updateReminders],
   );
 
   return <WaterContext.Provider value={value}>{children}</WaterContext.Provider>;
