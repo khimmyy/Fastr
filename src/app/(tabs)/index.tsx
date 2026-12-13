@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProgressRing } from '../../components/ProgressRing';
@@ -15,6 +15,7 @@ import {
   fastingPhase,
   PLANS,
 } from '../../lib/plans';
+import { notificationsSupported } from '../../lib/notifications';
 import { colors, radius, spacing } from '../../lib/theme';
 import {
   atMinutes,
@@ -122,6 +123,7 @@ export default function FastScreen() {
         )}
 
         <PlanPicker />
+        <FastReminders />
         <History />
       </ScrollView>
     </SafeAreaView>
@@ -129,10 +131,28 @@ export default function FastScreen() {
 }
 
 function TimerCard({ now }: { now: number }) {
-  const { active, goalHours, endFast, startFast } = useFasting();
+  const { active, goalHours, endFast, startFast, eatingWindow } = useFasting();
+
+  if (!active && eatingWindow && now < eatingWindow.endAt) {
+    const length = eatingWindow.endAt - eatingWindow.startAt;
+    const left = eatingWindow.endAt - now;
+    return (
+      <Card style={styles.timerCard}>
+        <ProgressRing progress={(now - eatingWindow.startAt) / length} color={colors.accent}>
+          <Text style={styles.ringLabel}>Eating window</Text>
+          <Text style={styles.ringBig}>{formatDuration(left)}</Text>
+          <Text style={styles.ringSub}>closes {formatDayAndClock(eatingWindow.endAt, now).replace('Tomorrow', 'tomorrow')}</Text>
+        </ProgressRing>
+        <Text style={styles.ready}>
+          {left <= 60 * 60 * 1000 ? 'Time for your last meal soon' : 'Enjoy nourishing meals'}
+        </Text>
+      </Card>
+    );
+  }
 
   if (!active) {
     const eating = eatingWindowHours(goalHours);
+    const closed = eatingWindow !== null && now >= eatingWindow.endAt;
     return (
       <Card style={styles.timerCard}>
         <ProgressRing progress={0}>
@@ -140,7 +160,9 @@ function TimerCard({ now }: { now: number }) {
           <Text style={styles.ringBig}>{goalHours}h</Text>
           <Text style={styles.ringSub}>{eating ? `${eating}h eating window` : 'Extended fast'}</Text>
         </ProgressRing>
-        <Text style={styles.ready}>Ready when you are</Text>
+        <Text style={styles.ready}>
+          {closed ? 'Eating window closed. Time to start your fast' : 'Ready when you are'}
+        </Text>
       </Card>
     );
   }
@@ -162,10 +184,7 @@ function TimerCard({ now }: { now: number }) {
             style={{ flex: 1 }}
             label="Start now"
             icon="play"
-            onPress={async () => {
-              await endFast();
-              await startFast(Date.now());
-            }}
+            onPress={() => startFast(Date.now())}
           />
           <Button style={{ flex: 1 }} variant="secondary" color={colors.danger} label="Cancel" onPress={endFast} />
         </View>
@@ -272,6 +291,81 @@ function PlanPicker() {
   );
 }
 
+const LEAD_OPTIONS = [15, 30, 60];
+
+function FastReminders() {
+  const { reminders, updateReminders, goalHours } = useFasting();
+  const hasWindow = eatingWindowHours(goalHours) !== null;
+
+  return (
+    <Card>
+      <SectionTitle>Reminders</SectionTitle>
+      {!notificationsSupported ? (
+        <Text style={styles.reminderHint}>Reminders are available in the iOS and Android app.</Text>
+      ) : (
+        <>
+          <ReminderRow
+            title="Before my fast ends"
+            hint="A heads-up that your eating window is about to open"
+            value={reminders.beforeFastEnds}
+            onChange={(beforeFastEnds) => updateReminders({ beforeFastEnds })}
+          />
+          <ReminderRow
+            title="Before my eating window closes"
+            hint={
+              hasWindow
+                ? 'A reminder to finish your last meal, and a nudge to start fasting'
+                : 'Plans of 24 hours or more have no eating window'
+            }
+            value={reminders.beforeWindowCloses}
+            onChange={(beforeWindowCloses) => updateReminders({ beforeWindowCloses })}
+          />
+          <Text style={[styles.reminderHint, { marginTop: spacing(4), marginBottom: spacing(2) }]}>
+            Remind me this long before
+          </Text>
+          <View style={styles.row}>
+            {LEAD_OPTIONS.map((min) => (
+              <Chip
+                key={min}
+                label={formatShortDuration(min * 60 * 1000)}
+                selected={reminders.leadMin === min}
+                onPress={() => updateReminders({ leadMin: min })}
+              />
+            ))}
+          </View>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function ReminderRow({
+  title,
+  hint,
+  value,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.reminderRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.reminderTitle}>{title}</Text>
+        <Text style={styles.reminderHint}>{hint}</Text>
+      </View>
+      <Switch
+        accessibilityLabel={title}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.primary, false: colors.track }}
+      />
+    </View>
+  );
+}
+
 function History() {
   const { history } = useFasting();
   if (history.length === 0) return null;
@@ -351,6 +445,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   customLabel: { fontSize: 15, fontWeight: '600', color: colors.text },
+  reminderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), paddingVertical: spacing(2) },
+  reminderTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  reminderHint: { fontSize: 13, color: colors.muted, marginTop: 2 },
   historyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), paddingVertical: spacing(2) },
   historyMain: { fontSize: 15, fontWeight: '700', color: colors.text },
   historyGoal: { fontWeight: '400', color: colors.muted },

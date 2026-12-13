@@ -1,31 +1,52 @@
-import { createContext, ReactNode, useCallback, useContext, useMemo } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo } from 'react';
 
 import { cancelNotification, scheduleAt } from '../lib/notifications';
-import { CUSTOM_PLAN_ID, Plan, PLANS, Profile } from '../lib/plans';
+import { CUSTOM_PLAN_ID, eatingWindowHours, Plan, PLANS, Profile } from '../lib/plans';
 import { usePersistentState } from '../lib/storage';
-import { HOUR } from '../lib/time';
+import { formatClock, formatShortDuration, HOUR, MINUTE } from '../lib/time';
 
 export type ActiveFast = { startAt: number; goalHours: number };
 export type FastRecord = { id: string; startAt: number; endAt: number; goalHours: number };
+/** The eating window that opened when the last fast ended. */
+export type EatingWindow = { startAt: number; endAt: number };
+
+export type FastReminderSettings = {
+  /** Heads-up before the fasting goal is reached. */
+  beforeFastEnds: boolean;
+  /** Heads-up before the eating window closes, plus a nudge when it closes. */
+  beforeWindowCloses: boolean;
+  /** How long before each event to remind, in minutes. */
+  leadMin: number;
+};
 
 type FastingData = {
   planId: string;
   customHours: number;
   active: ActiveFast | null;
+  eatingWindow: EatingWindow | null;
   history: FastRecord[];
   profile: Profile | null;
+  reminders: FastReminderSettings;
 };
 
 const DEFAULTS: FastingData = {
   planId: '16:8',
   customHours: 16,
   active: null,
+  eatingWindow: null,
   history: [],
   profile: null,
+  reminders: { beforeFastEnds: true, beforeWindowCloses: true, leadMin: 30 },
 };
 
-const START_ID = 'fast-start';
-const END_ID = 'fast-end';
+const IDS = {
+  start: 'fast-start',
+  end: 'fast-end',
+  endingSoon: 'fast-ending-soon',
+  windowClosingSoon: 'eat-closing-soon',
+  windowClosed: 'eat-closed',
+};
+
 /** Enough for a year of daily fasts, for streaks and stats. */
 const HISTORY_LIMIT = 400;
 
@@ -37,19 +58,64 @@ type FastingContextValue = FastingData & {
   selectPlan: (planId: string) => void;
   setCustomHours: (hours: number) => void;
   /** Start now, back-date, or schedule a fast for later. */
-  startFast: (startAt: number) => Promise<void>;
+  startFast: (startAt: number) => void;
   /** End (or cancel, if it has not started yet) the active fast. */
-  endFast: () => Promise<void>;
+  endFast: () => void;
   saveProfile: (profile: Profile, planId: string) => void;
+  updateReminders: (patch: Partial<FastReminderSettings>) => void;
 };
 
 const FastingContext = createContext<FastingContextValue | null>(null);
+
+/**
+ * Brings every fasting notification in line with the current state: each one is
+ * cancelled, then scheduled again only if it applies and is still in the future.
+ */
+async function syncNotifications({ active, eatingWindow, reminders }: FastingData) {
+  await Promise.all(Object.values(IDS).map(cancelNotification));
+  const lead = reminders.leadMin * MINUTE;
+  const leadText = formatShortDuration(lead);
+
+  if (active) {
+    const goalAt = active.startAt + active.goalHours * HOUR;
+    await scheduleAt(IDS.start, active.startAt, 'Your fast has started', `Goal: ${active.goalHours} hours. You've got this!`);
+    if (reminders.beforeFastEnds) {
+      await scheduleAt(
+        IDS.endingSoon,
+        goalAt - lead,
+        `${leadText} left in your fast`,
+        `Your eating window opens at ${formatClock(goalAt)}. Almost there!`,
+      );
+    }
+    await scheduleAt(IDS.end, goalAt, 'Fasting goal reached 🎉', `You completed your ${active.goalHours}-hour fast.`);
+  } else if (eatingWindow && reminders.beforeWindowCloses) {
+    await scheduleAt(
+      IDS.windowClosingSoon,
+      eatingWindow.endAt - lead,
+      `Eating window closes in ${leadText}`,
+      `Finish your last meal by ${formatClock(eatingWindow.endAt)}.`,
+    );
+    await scheduleAt(
+      IDS.windowClosed,
+      eatingWindow.endAt,
+      'Eating window closed',
+      'Time to start your next fast. Open Fastr to start the timer.',
+    );
+  }
+}
 
 export function FastingProvider({ children }: { children: ReactNode }) {
   const [data, setData, hydrated] = usePersistentState<FastingData>('fasting:v1', DEFAULTS);
 
   const selectedPlan = PLANS.find((p) => p.id === data.planId) ?? null;
   const goalHours = data.planId === CUSTOM_PLAN_ID ? data.customHours : selectedPlan?.fastHours ?? 16;
+
+  // Keep scheduled notifications in step with the fast, eating window and settings.
+  useEffect(() => {
+    if (!hydrated) return;
+    syncNotifications(data).catch(() => {});
+    // Only the fast, eating window and reminder settings affect notifications.
+  }, [hydrated, data.active, data.eatingWindow, data.reminders]);
 
   const selectPlan = useCallback(
     (planId: string) => setData((d) => ({ ...d, planId })),
@@ -62,35 +128,34 @@ export function FastingProvider({ children }: { children: ReactNode }) {
   );
 
   const startFast = useCallback(
-    async (startAt: number) => {
-      const active = { startAt, goalHours };
-      setData((d) => ({ ...d, active }));
-      const endAt = startAt + goalHours * HOUR;
-      await scheduleAt(START_ID, startAt, 'Your fast has started', `Goal: ${goalHours} hours. You've got this!`);
-      await scheduleAt(END_ID, endAt, 'Fasting goal reached 🎉', `You completed your ${goalHours}-hour fast.`);
-    },
+    (startAt: number) => setData((d) => ({ ...d, active: { startAt, goalHours }, eatingWindow: null })),
     [goalHours, setData],
   );
 
-  const endFast = useCallback(async () => {
+  const endFast = useCallback(() => {
     const now = Date.now();
     setData((d) => {
       if (!d.active) return d;
       const started = d.active.startAt <= now;
-      const history = started
-        ? [
-            { id: String(now), startAt: d.active.startAt, endAt: now, goalHours: d.active.goalHours },
-            ...d.history,
-          ].slice(0, HISTORY_LIMIT)
-        : d.history;
-      return { ...d, active: null, history };
+      if (!started) return { ...d, active: null };
+      const history = [
+        { id: String(now), startAt: d.active.startAt, endAt: now, goalHours: d.active.goalHours },
+        ...d.history,
+      ].slice(0, HISTORY_LIMIT);
+      // The eating window opens now and lasts what the day has left (24h minus the goal).
+      const windowHours = eatingWindowHours(d.active.goalHours);
+      const eatingWindow = windowHours ? { startAt: now, endAt: now + windowHours * HOUR } : null;
+      return { ...d, active: null, history, eatingWindow };
     });
-    await cancelNotification(START_ID);
-    await cancelNotification(END_ID);
   }, [setData]);
 
   const saveProfile = useCallback(
     (profile: Profile, planId: string) => setData((d) => ({ ...d, profile, planId })),
+    [setData],
+  );
+
+  const updateReminders = useCallback(
+    (patch: Partial<FastReminderSettings>) => setData((d) => ({ ...d, reminders: { ...d.reminders, ...patch } })),
     [setData],
   );
 
@@ -105,8 +170,9 @@ export function FastingProvider({ children }: { children: ReactNode }) {
       startFast,
       endFast,
       saveProfile,
+      updateReminders,
     }),
-    [data, hydrated, goalHours, selectedPlan, selectPlan, setCustomHours, startFast, endFast, saveProfile],
+    [data, hydrated, goalHours, selectedPlan, selectPlan, setCustomHours, startFast, endFast, saveProfile, updateReminders],
   );
 
   return <FastingContext.Provider value={value}>{children}</FastingContext.Provider>;

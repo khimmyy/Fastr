@@ -39,3 +39,13 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Documentation (required on every change)
+
+Each feature has a context file in `docs/context/` (index: `docs/context/README.md`). Read the relevant one before changing a feature.
+
+With **every** change, in the same change:
+
+1. Update the affected feature's context file in `docs/context/`: behavior, files, state and storage, rules and edge cases, notifications, and add a dated line to its **Change log**.
+2. Rewrite `README.md` so its feature list, project structure and data section match the app.
+3. For a new feature, create a new context file using the same sections and add it to the table in `docs/context/README.md` and to `README.md`.
