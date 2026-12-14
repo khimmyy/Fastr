@@ -14,7 +14,8 @@ The home screen (Fast tab). Lets the user pick a fasting plan, choose when the f
 - **Before a fast:** a **What happens during a fast?** link under the ring opens the learn cards.
 - **Past the goal:** the ring turns amber and keeps counting ("+1h 20m past goal"). The button becomes **Finish fast**.
 - **End early:** **End fast** asks for confirmation when the goal isn't reached yet.
-- **Recent fasts:** the last 5, with duration, goal, date and times, and a check mark when the goal was met.
+- **Recent fasts:** the last 5, with duration, goal, date and times, a check mark when the goal was met, and an icon for how it felt if checked in.
+- **After a fast:** ending a started fast opens the post-fast check-in (see [post-fast-check-in.md](post-fast-check-in.md)).
 
 ## Files
 
@@ -35,7 +36,7 @@ AsyncStorage key `fasting:v1`:
   customHours: number;       // 1–72
   active: { startAt: number; goalHours: number } | null;
   eatingWindow: { startAt: number; endAt: number } | null;  // see eating-window-reminders.md
-  history: { id; startAt; endAt; goalHours }[];             // newest first, max 400
+  history: { id; startAt; endAt; goalHours; checkIn?; checkInSkipped? }[];   // newest first, max 400
   profile: Profile | null;   // see personalization.md
   reminders: { beforeFastEnds; beforeWindowCloses; leadMin };
 }
@@ -56,3 +57,4 @@ AsyncStorage key `fasting:v1`:
 - 2026-12-13: History limit raised from 30 to 400 fasts for Progress stats.
 - 2026-12-13: Idle screen shows the eating-window countdown; **Start now** on a scheduled fast replaces it directly.
 - 2026-12-14: Stage comes from `stageAt` in `src/lib/stages.ts` (was `fastingPhase`); the stage block and a new idle-screen link open the learn cards.
+- 2026-12-14: Ending a fast opens the post-fast check-in; `endFast` returns the saved fast id; history rows show the check-in feeling.

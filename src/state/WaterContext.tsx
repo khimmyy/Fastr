@@ -1,21 +1,18 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import {
-  cancelWaterReminders,
   ensureNotificationPermission,
+  onRescheduleNotifications,
   scheduleWaterReminders,
 } from '../lib/notifications';
 import { usePersistentState } from '../lib/storage';
-import { dayKey } from '../lib/time';
+import { dayKey, HOUR } from '../lib/time';
+import { planWaterReminders, WaterReminderSettings } from '../lib/waterReminders';
+import { useFasting } from './FastingContext';
 
 export type WaterLog = { id: string; at: number; ml: number };
 
-export type ReminderSettings = {
-  enabled: boolean;
-  intervalMin: number;
-  startHour: number;
-  endHour: number;
-};
+export type ReminderSettings = WaterReminderSettings;
 
 type WaterData = {
   goalMl: number;
@@ -25,6 +22,8 @@ type WaterData = {
   /** The daily goal in effect on each day that has logs, so past days keep their own goal. */
   goalByDay: Record<string, number>;
   reminders: ReminderSettings;
+  /** Body weight in kg, used only to suggest a daily goal. */
+  weightKg: number | null;
 };
 
 const DEFAULTS: WaterData = {
@@ -32,7 +31,15 @@ const DEFAULTS: WaterData = {
   cupMl: 250,
   logsByDay: {},
   goalByDay: {},
-  reminders: { enabled: false, intervalMin: 120, startHour: 8, endHour: 21 },
+  reminders: {
+    enabled: false,
+    intervalMin: 120,
+    startHour: 8,
+    endHour: 21,
+    pauseWhenGoalMet: true,
+    moreWhileFasting: true,
+  },
+  weightKg: null,
 };
 
 const KEEP_DAYS = 120;
@@ -40,6 +47,9 @@ const KEEP_DAYS = 120;
 export type DayTotal = { day: string; ml: number; goalMl: number };
 
 type WaterContextValue = Omit<WaterData, 'logsByDay' | 'goalByDay'> & {
+  /** The fast that water reminders take into account, if any. */
+  fast: { startAt: number; endAt: number } | null;
+  setWeightKg: (kg: number | null) => void;
   hydrated: boolean;
   /** Intake per day that has logs, oldest first. */
   dailyTotals: DayTotal[];
@@ -58,9 +68,33 @@ const WaterContext = createContext<WaterContextValue | null>(null);
 
 export function WaterProvider({ children }: { children: ReactNode }) {
   const [data, setData, hydrated] = usePersistentState<WaterData>('water:v1', DEFAULTS);
+
+  // Saved settings from older versions lack newer fields: fill them from the defaults.
+  const reminders = useMemo(() => ({ ...DEFAULTS.reminders, ...data.reminders }), [data.reminders]);
+  const { active } = useFasting();
+  const fastStart = active?.startAt ?? null;
+  const fastEnd = active ? active.startAt + active.goalHours * HOUR : null;
+  const fast = useMemo(
+    () => (fastStart != null && fastEnd != null ? { startAt: fastStart, endAt: fastEnd } : null),
+    [fastStart, fastEnd],
+  );
   const today = dayKey();
   const todayLogs = useMemo(() => data.logsByDay[today] ?? [], [data.logsByDay, today]);
   const todayMl = todayLogs.reduce((sum, l) => sum + l.ml, 0);
+
+  // Water reminders are one-off notifications planned for the coming days. Plan them again
+  // on launch, whenever intake, goal, fast or settings change, and when asked (e.g. after
+  // exact alarms are allowed). Short delay so several quick taps reschedule once.
+  const [syncKey, setSyncKey] = useState(0);
+  useEffect(() => onRescheduleNotifications(() => setSyncKey((k) => k + 1)), []);
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = setTimeout(() => {
+      const plan = planWaterReminders({ now: Date.now(), settings: reminders, todayMl, goalMl: data.goalMl, fast });
+      scheduleWaterReminders(plan).catch(() => {});
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [hydrated, syncKey, reminders, todayMl, data.goalMl, fast, today]);
 
   const dailyTotals = useMemo<DayTotal[]>(
     () =>
@@ -127,33 +161,29 @@ export function WaterProvider({ children }: { children: ReactNode }) {
     [setData],
   );
   const setCupMl = useCallback((cupMl: number) => setData((d) => ({ ...d, cupMl })), [setData]);
+  const setWeightKg = useCallback((weightKg: number | null) => setData((d) => ({ ...d, weightKg })), [setData]);
 
   const updateReminders = useCallback(
     async (patch: Partial<ReminderSettings>) => {
-      const next = { ...data.reminders, ...patch };
-      if (next.enabled) {
-        const allowed = await ensureNotificationPermission();
-        if (!allowed) {
-          setData((d) => ({ ...d, reminders: { ...next, enabled: false } }));
-          await cancelWaterReminders();
-          return false;
-        }
-        setData((d) => ({ ...d, reminders: next }));
-        await scheduleWaterReminders(next.intervalMin, next.startHour, next.endHour);
-      } else {
-        setData((d) => ({ ...d, reminders: next }));
-        await cancelWaterReminders();
+      // Scheduling follows from the saved settings (see the effect above).
+      const next = { ...reminders, ...patch };
+      if (next.enabled && !(await ensureNotificationPermission())) {
+        setData((d) => ({ ...d, reminders: { ...next, enabled: false } }));
+        return false;
       }
+      setData((d) => ({ ...d, reminders: next }));
       return true;
     },
-    [data.reminders, setData],
+    [reminders, setData],
   );
 
   const value = useMemo<WaterContextValue>(
     () => ({
       goalMl: data.goalMl,
       cupMl: data.cupMl,
-      reminders: data.reminders,
+      reminders,
+      weightKg: data.weightKg,
+      fast,
       hydrated,
       dailyTotals,
       todayLogs,
@@ -163,9 +193,10 @@ export function WaterProvider({ children }: { children: ReactNode }) {
       undoLast,
       setGoalMl,
       setCupMl,
+      setWeightKg,
       updateReminders,
     }),
-    [data.goalMl, data.cupMl, data.reminders, hydrated, dailyTotals, todayLogs, todayMl, addCup, removeLog, undoLast, setGoalMl, setCupMl, updateReminders],
+    [data.goalMl, data.cupMl, reminders, data.weightKg, fast, setWeightKg, hydrated, dailyTotals, todayLogs, todayMl, addCup, removeLog, undoLast, setGoalMl, setCupMl, updateReminders],
   );
 
   return <WaterContext.Provider value={value}>{children}</WaterContext.Provider>;

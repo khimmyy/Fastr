@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ExactAlarmNotice } from '../../components/ExactAlarmNotice';
 import { ProgressRing } from '../../components/ProgressRing';
 import { TimePicker } from '../../components/TimePicker';
 import { Button, Card, Chip, SectionTitle, Stepper } from '../../components/ui';
@@ -45,7 +46,7 @@ function confirm(title: string, message: string, onConfirm: () => void) {
 export default function FastScreen() {
   const now = useNow();
   const fasting = useFasting();
-  const { active, goalHours, profile } = fasting;
+  const { active, goalHours, profile, reminders } = fasting;
 
   const [startMode, setStartMode] = useState<StartMode>('now');
   const [startDay, setStartDay] = useState<StartDay>('today');
@@ -86,6 +87,8 @@ export default function FastScreen() {
         </View>
 
         <TimerCard now={now} />
+        {!active && <CheckInPrompt />}
+        <ExactAlarmNotice remindersOn={reminders.beforeFastEnds || reminders.beforeWindowCloses} />
 
         {!active && (
           <Card>
@@ -206,11 +209,16 @@ function TimerCard({ now }: { now: number }) {
   const stage = stageAt(elapsed / HOUR);
   const percent = Math.min(100, Math.floor((elapsed / goalMs) * 100));
 
+  // Ending a fast opens the post-fast check-in.
+  const finish = () => {
+    const id = endFast();
+    if (id) router.push({ pathname: '/check-in', params: { id } });
+  };
   const onEnd = () => {
     if (reached) {
-      endFast();
+      finish();
     } else {
-      confirm('End fast early?', `You're ${percent}% of the way to your ${active.goalHours}h goal.`, endFast);
+      confirm('End fast early?', `You're ${percent}% of the way to your ${active.goalHours}h goal.`, finish);
     }
   };
 
@@ -384,6 +392,35 @@ function ReminderRow({
   );
 }
 
+/** Asks about the last fast if it ended in the last day and has no check-in yet. */
+function CheckInPrompt() {
+  const { pendingCheckIn, skipCheckIn } = useFasting();
+  if (!pendingCheckIn) return null;
+  return (
+    <Card>
+      <View style={styles.checkInRow}>
+        <View style={styles.checkInIcon}>
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.checkInTitle}>How did your last fast go?</Text>
+          <Text style={styles.historySub}>3 quick taps to get a plan suggestion</Text>
+        </View>
+      </View>
+      <View style={[styles.row, { marginTop: spacing(3) }]}>
+        <Button
+          style={{ flex: 2 }}
+          label="Check in"
+          onPress={() => router.push({ pathname: '/check-in', params: { id: pendingCheckIn.id } })}
+        />
+        <Button style={{ flex: 1 }} variant="secondary" label="Skip" onPress={() => skipCheckIn(pendingCheckIn.id)} />
+      </View>
+    </Card>
+  );
+}
+
+const FEELING_ICON = { easy: 'happy-outline', right: 'thumbs-up-outline', tough: 'sad-outline' } as const;
+
 function History() {
   const { history } = useFasting();
   if (history.length === 0) return null;
@@ -409,6 +446,14 @@ function History() {
                 · {formatClock(f.startAt)} – {formatClock(f.endAt)}
               </Text>
             </View>
+            {f.checkIn && (
+              <Ionicons
+                accessibilityLabel={`Felt ${f.checkIn.feeling === 'right' ? 'just right' : f.checkIn.feeling}`}
+                name={FEELING_ICON[f.checkIn.feeling]}
+                size={20}
+                color={f.checkIn.feeling === 'tough' ? colors.accent : colors.primary}
+              />
+            )}
           </View>
         );
       })}
@@ -470,6 +515,16 @@ const styles = StyleSheet.create({
   reminderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), paddingVertical: spacing(2) },
   reminderTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
   reminderHint: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  checkInRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3) },
+  checkInIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkInTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
   historyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), paddingVertical: spacing(2) },
   historyMain: { fontSize: 15, fontWeight: '700', color: colors.text },
   historyGoal: { fontWeight: '400', color: colors.muted },

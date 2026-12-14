@@ -7,9 +7,11 @@ One file per feature, describing what it does, where the code lives, how its dat
 | Fasting timer | [fasting-timer.md](fasting-timer.md) | `src/app/(tabs)/index.tsx`, `src/state/FastingContext.tsx` |
 | Eating window & fasting reminders | [eating-window-reminders.md](eating-window-reminders.md) | `src/state/FastingContext.tsx`, `src/lib/notifications.ts` |
 | Fasting stages (learn cards) | [fasting-stages.md](fasting-stages.md) | `src/app/learn.tsx`, `src/lib/stages.ts` |
+| Post-fast check-in & plan suggestions | [post-fast-check-in.md](post-fast-check-in.md) | `src/app/check-in.tsx`, `src/lib/checkIn.ts` |
 | Personalized plan | [personalization.md](personalization.md) | `src/app/personalize.tsx`, `src/lib/plans.ts` |
-| Water tracking & reminders | [water-tracking.md](water-tracking.md) | `src/app/(tabs)/water.tsx`, `src/state/WaterContext.tsx` |
+| Water tracking & reminders | [water-tracking.md](water-tracking.md) | `src/app/(tabs)/water.tsx`, `src/state/WaterContext.tsx`, `src/lib/waterReminders.ts` |
 | Progress | [progress.md](progress.md) | `src/app/(tabs)/progress.tsx`, `src/lib/stats.ts` |
+| App icon & splash screen | [app-icon-branding.md](app-icon-branding.md) | `assets/logo/build-icons.js`, `app.json` |
 
 ## Shared building blocks
 

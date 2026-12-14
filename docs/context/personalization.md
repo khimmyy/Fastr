@@ -45,3 +45,4 @@ Saved in `fasting:v1` as `profile`:
 ## Change log
 
 - 2026-12-13: Created.
+- 2026-12-14: The profile's experience now also caps how long a plan the post-fast check-in suggests (new: 16:8, some: 18:6, experienced: 20:4).

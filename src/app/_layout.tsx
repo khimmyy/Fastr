@@ -19,6 +19,10 @@ export default function RootLayout() {
               options={{ presentation: 'modal', title: 'Personalize your fast', headerTintColor: colors.primary }}
             />
             <Stack.Screen
+              name="check-in"
+              options={{ presentation: 'modal', title: 'How did your fast go?', headerTintColor: colors.primary }}
+            />
+            <Stack.Screen
               name="learn"
               options={{ presentation: 'modal', title: 'Fasting stages', headerTintColor: colors.primary }}
             />

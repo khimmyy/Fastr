@@ -1,12 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ExactAlarmNotice } from '../../components/ExactAlarmNotice';
 import { ProgressRing } from '../../components/ProgressRing';
 import { Button, Card, Chip, SectionTitle, Stepper } from '../../components/ui';
 import { notificationsSupported, waterReminderSlots } from '../../lib/notifications';
 import { colors, radius, spacing } from '../../lib/theme';
-import { formatClock, formatHour, formatShortDuration, MINUTE } from '../../lib/time';
+import { formatClock, formatDayAndClock, formatHour, formatShortDuration, MINUTE } from '../../lib/time';
+import { useNow } from '../../lib/useNow';
+import { fastingIntervalMin, planWaterReminders, suggestedGoalMl } from '../../lib/waterReminders';
 import { useWater } from '../../state/WaterContext';
 
 const CUP_SIZES = [150, 200, 250, 350, 500];
@@ -16,6 +20,7 @@ const MAX_CUP_ICONS = 16;
 export default function WaterScreen() {
   const water = useWater();
   const { goalMl, cupMl, todayMl, todayLogs, reminders } = water;
+  const now = useNow(60 * 1000);
 
   const cupsDrunk = todayLogs.length;
   const cupsGoal = Math.ceil(goalMl / cupMl);
@@ -32,6 +37,9 @@ export default function WaterScreen() {
   };
 
   const slots = waterReminderSlots(reminders.intervalMin, reminders.startHour, reminders.endHour);
+  const plan = planWaterReminders({ now, settings: reminders, todayMl, goalMl, fast: water.fast, budget: 1 });
+  const next = plan[0];
+  const pausedToday = reminders.enabled && reminders.pauseWhenGoalMet && reached;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -40,6 +48,8 @@ export default function WaterScreen() {
           <Text style={styles.title}>Water</Text>
           <Text style={styles.subtitle}>Staying hydrated makes fasting easier</Text>
         </View>
+
+        <ExactAlarmNotice remindersOn={reminders.enabled} color={colors.water} />
 
         <Card style={styles.center}>
           <ProgressRing progress={todayMl / goalMl} color={reached ?colors.primary : colors.water} trackColor={colors.waterSoft}>
@@ -107,6 +117,7 @@ export default function WaterScreen() {
               onIncrement={() => water.setGoalMl(Math.min(5000, goalMl + 250))}
             />
           </View>
+          <WeightGoal />
         </Card>
 
         <Card>
@@ -160,10 +171,37 @@ export default function WaterScreen() {
                   onIncrement={() => setReminders({ endHour: reminders.endHour + 1 })}
                 />
               </View>
+              <SwitchRow
+                title="Pause after I reach my goal"
+                hint="No more reminders today once you've drunk enough"
+                value={reminders.pauseWhenGoalMet}
+                onChange={(pauseWhenGoalMet) => setReminders({ pauseWhenGoalMet })}
+              />
+              <SwitchRow
+                title="Remind more often while fasting"
+                hint={`Every ${formatShortDuration(fastingIntervalMin(reminders.intervalMin) * MINUTE)} during a fast, to help with hunger`}
+                value={reminders.moreWhileFasting}
+                onChange={(moreWhileFasting) => setReminders({ moreWhileFasting })}
+              />
               <Text style={[styles.help, { marginTop: spacing(3) }]}>
                 {reminders.enabled ? `${slots.length} reminders a day` : 'Off'} · {formatHour(reminders.startHour)} to{' '}
                 {formatHour(reminders.endHour)}
               </Text>
+              {reminders.enabled && (
+                <View style={styles.status}>
+                  <Ionicons
+                    name={pausedToday ? 'checkmark-circle' : 'notifications-outline'}
+                    size={16}
+                    color={colors.water}
+                  />
+                  <Text style={styles.statusText}>
+                    {pausedToday ? 'Goal reached: reminders paused for today. ' : ''}
+                    {next
+                      ? `Next reminder ${formatDayAndClock(next.at, now).replace('Tomorrow', 'tomorrow')}${next.fasting ? ' (fasting)' : ''}`
+                      : 'No reminders coming up'}
+                  </Text>
+                </View>
+              )}
             </>
           )}
         </Card>
@@ -195,7 +233,115 @@ export default function WaterScreen() {
   );
 }
 
+function SwitchRow({
+  title,
+  hint,
+  value,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <View style={styles.switchRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.settingLabel}>{title}</Text>
+        <Text style={styles.switchHint}>{hint}</Text>
+      </View>
+      <Switch
+        accessibilityLabel={title}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.water, false: colors.track }}
+      />
+    </View>
+  );
+}
+
+/** Body weight field with a suggested daily goal (about 33 ml per kg). */
+function WeightGoal() {
+  const { weightKg, setWeightKg, goalMl, setGoalMl } = useWater();
+  const [text, setText] = useState(weightKg ? String(weightKg) : '');
+  const suggested = weightKg ? suggestedGoalMl(weightKg) : null;
+
+  const onChangeText = (value: string) => {
+    const clean = value.replace(/[^0-9.]/g, '');
+    setText(clean);
+    const kg = parseFloat(clean);
+    setWeightKg(kg >= 30 && kg <= 300 ? kg : null);
+  };
+
+  return (
+    <View style={{ marginTop: spacing(4) }}>
+      <View style={styles.settingRow}>
+        <Text style={styles.settingLabel}>Your weight</Text>
+        <View style={styles.weightField}>
+          <TextInput
+            accessibilityLabel="Your weight in kilograms"
+            value={text}
+            onChangeText={onChangeText}
+            keyboardType="decimal-pad"
+            placeholder="e.g. 65"
+            placeholderTextColor={colors.muted}
+            maxLength={5}
+            style={styles.weightInput}
+          />
+          <Text style={styles.weightUnit}>kg</Text>
+        </View>
+      </View>
+      {suggested != null && (
+        <View style={styles.suggestion}>
+          <Text style={styles.suggestionText}>
+            Suggested goal: <Text style={styles.suggestionValue}>{(suggested / 1000).toFixed(2).replace(/\.?0+$/, '')} L</Text>
+            {'\n'}About 33 ml per kg. Drink more in hot weather or when active.
+          </Text>
+          {suggested !== goalMl ? (
+            <Button label="Use" color={colors.water} onPress={() => setGoalMl(suggested)} style={styles.useBtn} />
+          ) : (
+            <Ionicons name="checkmark-circle" size={22} color={colors.water} />
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), marginTop: spacing(4) },
+  switchHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(2),
+    backgroundColor: colors.waterSoft,
+    borderRadius: radius.md,
+    padding: spacing(3),
+  },
+  statusText: { flex: 1, fontSize: 13, color: colors.text },
+  weightField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing(3),
+  },
+  weightInput: { width: 64, paddingVertical: spacing(2), fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'right' },
+  weightUnit: { fontSize: 14, color: colors.muted, marginLeft: spacing(1) },
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(3),
+    marginTop: spacing(3),
+    backgroundColor: colors.waterSoft,
+    borderRadius: radius.md,
+    padding: spacing(3),
+  },
+  suggestionText: { flex: 1, fontSize: 12, color: colors.muted, lineHeight: 18 },
+  suggestionValue: { fontSize: 14, fontWeight: '700', color: colors.text },
+  useBtn: { paddingVertical: spacing(2), paddingHorizontal: spacing(4) },
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing(5), gap: spacing(4), paddingBottom: spacing(10) },
   title: { fontSize: 28, fontWeight: '800', color: colors.text },
