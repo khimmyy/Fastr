@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { DayBar } from '../lib/stats';
-import { colors, spacing } from '../lib/theme';
+import { spacing } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
 import { formatShortDuration, HOUR } from '../lib/time';
 
 const CHART_HEIGHT = 150;
@@ -15,6 +16,7 @@ const weekday = (key: string, style: 'short' | 'long') => {
 
 /** Single-series column chart of fasting hours per day, with a goal reference line. Tap a bar for its value. */
 export function WeeklyBarChart({ bars, goalHours }: { bars: DayBar[]; goalHours: number }) {
+  const styles = useStyles();
   const [selected, setSelected] = useState(bars.length - 1);
   const max = Math.max(goalHours, ...bars.map((b) => b.hours)) * 1.15;
   const goalY = (goalHours / max) * CHART_HEIGHT;
@@ -68,7 +70,7 @@ export function WeeklyBarChart({ bars, goalHours }: { bars: DayBar[]; goalHours:
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   readout: { fontSize: 14, color: colors.muted, marginBottom: spacing(3) },
   readoutValue: { fontSize: 15, fontWeight: '700', color: colors.text },
   plot: { position: 'relative' },
@@ -86,4 +88,4 @@ const styles = StyleSheet.create({
   labels: { flexDirection: 'row', marginTop: spacing(2) },
   dayLabel: { flex: 1, textAlign: 'center', fontSize: 12, color: colors.muted },
   dayLabelSelected: { color: colors.text, fontWeight: '700' },
-});
+}));

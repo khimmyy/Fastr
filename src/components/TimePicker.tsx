@@ -3,7 +3,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '../lib/theme';
+import { radius, spacing } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
 import { formatClock, minutesOfDay } from '../lib/time';
 import { Stepper } from './ui';
 
@@ -21,7 +22,10 @@ const toDate = (minutes: number) => {
 };
 
 /** A time-of-day field: native picker on iOS/Android, a 15-minute stepper on web. */
-export function TimePicker({ value, onChange, color = colors.primary }: Props) {
+export function TimePicker({ value, onChange, color: colorProp }: Props) {
+  const { colors } = useTheme();
+  const color = colorProp ?? colors.primary;
+  const styles = useStyles();
   const [iosOpen, setIosOpen] = useState(false);
   const label = formatClock(toDate(value));
 
@@ -67,7 +71,7 @@ export function TimePicker({ value, onChange, color = colors.primary }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -79,4 +83,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing(4),
   },
   text: { fontSize: 16, fontWeight: '700' },
-});
+}));

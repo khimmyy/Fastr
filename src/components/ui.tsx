@@ -2,13 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
-import { colors, radius, spacing } from '../lib/theme';
+import { radius, spacing } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.sectionRow}>
       <Text style={styles.sectionTitle}>{children}</Text>
@@ -27,9 +30,12 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = 'primary', color = colors.primary, icon, disabled, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', color: colorProp, icon, disabled, style }: ButtonProps) {
+  const { colors } = useTheme();
+  const color = colorProp ?? colors.primary;
+  const styles = useStyles();
   const bg = variant === 'primary' ? color : variant === 'danger' ? colors.danger : 'transparent';
-  const fg = variant === 'secondary' ? color : '#fff';
+  const fg = variant === 'secondary' ? color : colors.onPrimary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -57,7 +63,10 @@ type ChipProps = {
   disabled?: boolean;
 };
 
-export function Chip({ label, sublabel, selected, onPress, color = colors.primary, disabled }: ChipProps) {
+export function Chip({ label, sublabel, selected, onPress, color: colorProp, disabled }: ChipProps) {
+  const { colors } = useTheme();
+  const color = colorProp ?? colors.primary;
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -70,7 +79,7 @@ export function Chip({ label, sublabel, selected, onPress, color = colors.primar
         disabled && !selected && { opacity: 0.45 },
       ]}
     >
-      <Text style={[styles.chipLabel, selected && { color: '#fff' }]}>{label}</Text>
+      <Text style={[styles.chipLabel, selected && { color: colors.onPrimary }]}>{label}</Text>
       {sublabel ? <Text style={[styles.chipSub, selected && { color: '#ffffffcc' }]}>{sublabel}</Text> : null}
     </Pressable>
   );
@@ -85,7 +94,10 @@ type StepperProps = {
   color?: string;
 };
 
-export function Stepper({ value, onDecrement, onIncrement, canDecrement = true, canIncrement = true, color = colors.primary }: StepperProps) {
+export function Stepper({ value, onDecrement, onIncrement, canDecrement = true, canIncrement = true, color: colorProp }: StepperProps) {
+  const { colors } = useTheme();
+  const color = colorProp ?? colors.primary;
+  const styles = useStyles();
   return (
     <View style={styles.stepper}>
       <Pressable
@@ -111,7 +123,7 @@ export function Stepper({ value, onDecrement, onIncrement, canDecrement = true, 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -159,4 +171,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepValue: { fontSize: 17, fontWeight: '700', color: colors.text, minWidth: 72, textAlign: 'center' },
-});
+}));

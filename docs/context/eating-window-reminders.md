@@ -66,3 +66,5 @@ reminders: { beforeFastEnds: boolean; beforeWindowCloses: boolean; leadMin: numb
 
 - 2026-12-13: Created. Eating-window countdown, reminder settings, and the five notifications managed by `syncNotifications`.
 - 2026-12-14: Fixed notifications only arriving when the app was open on Android (exact-alarm permission, prompt, and rescheduling once allowed).
+- 2026-12-16: The eating-window timer card links to breaking-fast meal ideas.
+- 2026-12-16: Colors follow the light or dark theme (see [dark mode](dark-mode.md)).

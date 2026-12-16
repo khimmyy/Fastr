@@ -7,7 +7,8 @@ import { ExactAlarmNotice } from '../../components/ExactAlarmNotice';
 import { ProgressRing } from '../../components/ProgressRing';
 import { Button, Card, Chip, SectionTitle, Stepper } from '../../components/ui';
 import { notificationsSupported, waterReminderSlots } from '../../lib/notifications';
-import { colors, radius, spacing } from '../../lib/theme';
+import { radius, spacing } from '../../lib/theme';
+import { createStyles, useTheme } from '../../state/ThemeContext';
 import { formatClock, formatDayAndClock, formatHour, formatShortDuration, MINUTE } from '../../lib/time';
 import { useNow } from '../../lib/useNow';
 import { fastingIntervalMin, planWaterReminders, suggestedGoalMl } from '../../lib/waterReminders';
@@ -18,6 +19,8 @@ const INTERVALS = [30, 60, 90, 120, 180];
 const MAX_CUP_ICONS = 16;
 
 export default function WaterScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const water = useWater();
   const { goalMl, cupMl, todayMl, todayLogs, reminders } = water;
   const now = useNow(60 * 1000);
@@ -244,6 +247,8 @@ function SwitchRow({
   value: boolean;
   onChange: (value: boolean) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.switchRow}>
       <View style={{ flex: 1 }}>
@@ -262,6 +267,8 @@ function SwitchRow({
 
 /** Body weight field with a suggested daily goal (about 33 ml per kg). */
 function WeightGoal() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { weightKg, setWeightKg, goalMl, setGoalMl } = useWater();
   const [text, setText] = useState(weightKg ? String(weightKg) : '');
   const suggested = weightKg ? suggestedGoalMl(weightKg) : null;
@@ -308,7 +315,7 @@ function WeightGoal() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), marginTop: spacing(4) },
   switchHint: { fontSize: 12, color: colors.muted, marginTop: 2 },
   status: {
@@ -374,4 +381,4 @@ const styles = StyleSheet.create({
   logRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), paddingVertical: spacing(2) },
   logText: { fontSize: 15, fontWeight: '600', color: colors.text, flex: 1 },
   logTime: { fontSize: 13, color: colors.muted },
-});
+}));

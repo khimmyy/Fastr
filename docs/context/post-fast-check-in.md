@@ -13,6 +13,7 @@ After each fast, three quick questions about how it went. The answers are saved 
   - **Harder:** "Ready for 18:6?", with **Switch to 18:6** and **Keep 16:8**.
   - **Stay:** an encouraging note and **Done**.
   Switching selects the plan for the next fast; it never changes a fast in progress.
+- **Notes (optional):** a free-text box under the questions, saved with the check-in (and with Skip if something was typed). See [fast notes](fast-notes.md).
 - **Skip this time** closes the modal without answering.
 - **Check in later:** if the last fast ended in the past 24 hours without a check-in or skip, the Fast screen shows a "How did your last fast go?" card (when no fast is running) with **Check in** and **Skip**.
 - **Recent fasts** shows an icon for each checked-in fast: happy (easy), thumbs-up (just right), or sad in amber (tough).
@@ -69,3 +70,5 @@ None. A reminder to check in could be added later.
 ## Change log
 
 - 2026-12-14: Created.
+- 2026-12-16: The result screen links to breaking-fast meal ideas ("What to eat now").
+- 2026-12-16: Added an optional Notes box, saved on the fast.

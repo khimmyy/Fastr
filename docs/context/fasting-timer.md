@@ -14,7 +14,7 @@ The home screen (Fast tab). Lets the user pick a fasting plan, choose when the f
 - **Before a fast:** a **What happens during a fast?** link under the ring opens the learn cards.
 - **Past the goal:** the ring turns amber and keeps counting ("+1h 20m past goal"). The button becomes **Finish fast**.
 - **End early:** **End fast** asks for confirmation when the goal isn't reached yet.
-- **Recent fasts:** the last 5, with duration, goal, date and times, a check mark when the goal was met, and an icon for how it felt if checked in.
+- **Recent fasts:** the last 5, with duration, goal, date and times, a check mark when the goal was met, an icon for how it felt if checked in, and the first line of its note. Tap a fast to add or edit its note ([fast notes](fast-notes.md)).
 - **After a fast:** ending a started fast opens the post-fast check-in (see [post-fast-check-in.md](post-fast-check-in.md)).
 
 ## Files
@@ -58,3 +58,5 @@ AsyncStorage key `fasting:v1`:
 - 2026-12-13: Idle screen shows the eating-window countdown; **Start now** on a scheduled fast replaces it directly.
 - 2026-12-14: Stage comes from `stageAt` in `src/lib/stages.ts` (was `fastingPhase`); the stage block and a new idle-screen link open the learn cards.
 - 2026-12-14: Ending a fast opens the post-fast check-in; `endFast` returns the saved fast id; history rows show the check-in feeling.
+- 2026-12-16: Within an hour of the goal, the active timer shows "Plan your first meal", linking to breaking-fast meal ideas.
+- 2026-12-16: Recent fasts rows open the fast note and show it; a Settings gear sits next to Personalize. Screens use the light or dark theme.

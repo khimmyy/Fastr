@@ -3,10 +3,12 @@ import { ComponentProps } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FastingCalendar } from '../../components/FastingCalendar';
 import { Card, SectionTitle } from '../../components/ui';
 import { WeeklyBarChart } from '../../components/WeeklyBarChart';
 import { fastingStreaks, fastingTotals, milestones, weeklyFasting, weeklyWater } from '../../lib/stats';
-import { colors, radius, spacing } from '../../lib/theme';
+import { radius, spacing } from '../../lib/theme';
+import { createStyles, useTheme } from '../../state/ThemeContext';
 import { formatShortDuration, HOUR } from '../../lib/time';
 import { useNow } from '../../lib/useNow';
 import { useFasting } from '../../state/FastingContext';
@@ -17,6 +19,8 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const hours = (h: number) => (h > 0 ? formatShortDuration(h * HOUR) : '0h');
 
 export default function ProgressScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // Refresh once a minute so "today" rolls over at midnight.
   const now = useNow(60 * 1000);
   const { history, goalHours } = useFasting();
@@ -63,6 +67,11 @@ export default function ProgressScreen() {
         <Card>
           <SectionTitle>Fasting this week</SectionTitle>
           <WeeklyBarChart bars={week} goalHours={goalHours} />
+        </Card>
+
+        <Card>
+          <SectionTitle>Fasting calendar</SectionTitle>
+          <FastingCalendar history={history} now={now} />
         </Card>
 
         <View style={styles.tiles}>
@@ -134,6 +143,8 @@ export default function ProgressScreen() {
 }
 
 function StatTile({ icon, label, value, sub }: { icon: IconName; label: string; value: string; sub?: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Card style={styles.tile}>
       <Ionicons name={icon} size={20} color={colors.primary} />
@@ -146,7 +157,7 @@ function StatTile({ icon, label, value, sub }: { icon: IconName; label: string; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing(5), gap: spacing(4), paddingBottom: spacing(10) },
   title: { fontSize: 28, fontWeight: '800', color: colors.text },
@@ -156,7 +167,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#FDF1DF',
+    backgroundColor: colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -201,4 +212,4 @@ const styles = StyleSheet.create({
   badgeEarned: { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft },
   badgeTitle: { fontSize: 13, fontWeight: '700', color: colors.text, textAlign: 'center' },
   badgeDetail: { fontSize: 11, color: colors.muted, textAlign: 'center' },
-});
+}));

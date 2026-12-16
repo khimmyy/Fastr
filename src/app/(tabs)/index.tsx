@@ -17,7 +17,8 @@ import {
 } from '../../lib/plans';
 import { notificationsSupported } from '../../lib/notifications';
 import { stageAt } from '../../lib/stages';
-import { colors, radius, spacing } from '../../lib/theme';
+import { radius, spacing } from '../../lib/theme';
+import { createStyles, useTheme } from '../../state/ThemeContext';
 import {
   atMinutes,
   formatClock,
@@ -44,6 +45,8 @@ function confirm(title: string, message: string, onConfirm: () => void) {
 }
 
 export default function FastScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const now = useNow();
   const fasting = useFasting();
   const { active, goalHours, profile, reminders } = fasting;
@@ -75,15 +78,26 @@ export default function FastScreen() {
               {profile ? 'Your personalized plan' : 'Pick a plan or personalize it'}
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Personalize your fast"
-            onPress={() => router.push('/personalize')}
-            style={styles.personalizeBtn}
-          >
-            <Ionicons name="sparkles" size={16} color={colors.primary} />
-            <Text style={styles.personalizeText}>Personalize</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Personalize your fast"
+              onPress={() => router.push('/personalize')}
+              style={styles.personalizeBtn}
+            >
+              <Ionicons name="sparkles" size={16} color={colors.primary} />
+              <Text style={styles.personalizeText}>Personalize</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              onPress={() => router.push('/settings')}
+              hitSlop={8}
+              style={styles.settingsBtn}
+            >
+              <Ionicons name="settings-outline" size={20} color={colors.muted} />
+            </Pressable>
+          </View>
         </View>
 
         <TimerCard now={now} />
@@ -134,6 +148,8 @@ export default function FastScreen() {
 }
 
 function TimerCard({ now }: { now: number }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { active, goalHours, endFast, startFast, eatingWindow } = useFasting();
 
   if (!active && eatingWindow && now < eatingWindow.endAt) {
@@ -149,6 +165,7 @@ function TimerCard({ now }: { now: number }) {
         <Text style={styles.ready}>
           {left <= 60 * 60 * 1000 ? 'Time for your last meal soon' : 'Enjoy nourishing meals'}
         </Text>
+        <MealIdeasLink />
       </Card>
     );
   }
@@ -253,11 +270,15 @@ function TimerCard({ now }: { now: number }) {
         onPress={onEnd}
         style={{ alignSelf: 'stretch' }}
       />
+      {endAt - now < HOUR && (
+        <MealIdeasLink hours={Math.max(elapsed, goalMs) / HOUR} label="Plan your first meal" />
+      )}
     </Card>
   );
 }
 
 function TimesRow({ startAt, endAt, now }: { startAt: number; endAt: number; now: number }) {
+  const styles = useStyles();
   return (
     <View style={styles.times}>
       <View style={styles.timeCol}>
@@ -274,6 +295,7 @@ function TimesRow({ startAt, endAt, now }: { startAt: number; endAt: number; now
 }
 
 function PlanPicker() {
+  const styles = useStyles();
   const { planId, customHours, selectPlan, setCustomHours, active } = useFasting();
   const locked = active !== null;
 
@@ -320,6 +342,7 @@ function PlanPicker() {
 const LEAD_OPTIONS = [15, 30, 60];
 
 function FastReminders() {
+  const styles = useStyles();
   const { reminders, updateReminders, goalHours } = useFasting();
   const hasWindow = eatingWindowHours(goalHours) !== null;
 
@@ -376,6 +399,8 @@ function ReminderRow({
   value: boolean;
   onChange: (value: boolean) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.reminderRow}>
       <View style={{ flex: 1 }}>
@@ -394,6 +419,8 @@ function ReminderRow({
 
 /** Asks about the last fast if it ended in the last day and has no check-in yet. */
 function CheckInPrompt() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { pendingCheckIn, skipCheckIn } = useFasting();
   if (!pendingCheckIn) return null;
   return (
@@ -421,17 +448,42 @@ function CheckInPrompt() {
 
 const FEELING_ICON = { easy: 'happy-outline', right: 'thumbs-up-outline', tough: 'sad-outline' } as const;
 
+/** Opens breaking-fast meal ideas, matched to the fast given (or the latest one). */
+function MealIdeasLink({ hours, label = 'What to eat to break your fast' }: { hours?: number; label?: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push({ pathname: '/meals', params: hours ? { hours: hours.toFixed(2) } : {} })}
+      hitSlop={8}
+      style={styles.learnLink}
+    >
+      <Ionicons name="restaurant-outline" size={16} color={colors.primary} />
+      <Text style={styles.learnLinkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function History() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { history } = useFasting();
   if (history.length === 0) return null;
   return (
     <Card>
-      <SectionTitle>Recent fasts</SectionTitle>
+      <SectionTitle right={<Text style={styles.historyHint}>Tap to add a note</Text>}>Recent fasts</SectionTitle>
       {history.slice(0, 5).map((f) => {
         const duration = f.endAt - f.startAt;
         const done = duration >= f.goalHours * HOUR;
         return (
-          <View key={f.id} style={styles.historyRow}>
+          <Pressable
+            key={f.id}
+            accessibilityRole="button"
+            accessibilityHint={f.note ? 'Edit note' : 'Add a note'}
+            onPress={() => router.push({ pathname: '/fast-note', params: { id: f.id } })}
+            style={({ pressed }) => [styles.historyRow, pressed && { opacity: 0.6 }]}
+          >
             <Ionicons
               name={done ? 'checkmark-circle' : 'ellipse-outline'}
               size={22}
@@ -445,6 +497,11 @@ function History() {
                 {new Date(f.startAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}{' '}
                 · {formatClock(f.startAt)} – {formatClock(f.endAt)}
               </Text>
+              {f.note ? (
+                <Text style={styles.historyNote} numberOfLines={1}>
+                  {f.note}
+                </Text>
+              ) : null}
             </View>
             {f.checkIn && (
               <Ionicons
@@ -454,14 +511,15 @@ function History() {
                 color={f.checkIn.feeling === 'tough' ? colors.accent : colors.primary}
               />
             )}
-          </View>
+            <Ionicons name={f.note ? 'document-text-outline' : 'create-outline'} size={18} color={colors.muted} />
+          </Pressable>
         );
       })}
     </Card>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing(5), gap: spacing(4), paddingBottom: spacing(10) },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -476,6 +534,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing(3),
     borderRadius: radius.pill,
   },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  settingsBtn: { padding: spacing(2), marginLeft: spacing(1) },
   personalizeText: { color: colors.primary, fontWeight: '700' },
   timerCard: { alignItems: 'center', gap: spacing(4) },
   ringLabel: { fontSize: 14, color: colors.muted, fontWeight: '600' },
@@ -525,8 +585,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkInTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  historyHint: { fontSize: 12, color: colors.muted },
+  historyNote: { fontSize: 13, color: colors.text, fontStyle: 'italic', marginTop: 2 },
   historyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing(3), paddingVertical: spacing(2) },
   historyMain: { fontSize: 15, fontWeight: '700', color: colors.text },
   historyGoal: { fontWeight: '400', color: colors.muted },
   historySub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-});
+}));

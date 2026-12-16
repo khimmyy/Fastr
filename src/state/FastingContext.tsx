@@ -16,7 +16,11 @@ export type FastRecord = {
   checkIn?: CheckIn;
   /** The person chose not to answer the check-in for this fast. */
   checkInSkipped?: boolean;
+  /** Free-text note about the fast. */
+  note?: string;
 };
+
+export const NOTE_MAX_LENGTH = 500;
 /** The eating window that opened when the last fast ended. */
 export type EatingWindow = { startAt: number; endAt: number };
 
@@ -75,6 +79,8 @@ type FastingContextValue = FastingData & {
   saveCheckIn: (fastId: string, checkIn: CheckIn) => void;
   /** Marks a fast's check-in as skipped so it is not asked again. */
   skipCheckIn: (fastId: string) => void;
+  /** Sets a fast's note; an empty note removes it. */
+  saveNote: (fastId: string, note: string) => void;
   /** The latest fast, if it ended in the last 24 hours and has no check-in yet. */
   pendingCheckIn: FastRecord | null;
   saveProfile: (profile: Profile, planId: string) => void;
@@ -180,6 +186,13 @@ export function FastingProvider({ children }: { children: ReactNode }) {
     [updateFast],
   );
   const skipCheckIn = useCallback((fastId: string) => updateFast(fastId, { checkInSkipped: true }), [updateFast]);
+  const saveNote = useCallback(
+    (fastId: string, note: string) => {
+      const text = note.trim().slice(0, NOTE_MAX_LENGTH);
+      updateFast(fastId, { note: text || undefined });
+    },
+    [updateFast],
+  );
 
   const latest = data.history[0];
   const pendingCheckIn =
@@ -207,11 +220,12 @@ export function FastingProvider({ children }: { children: ReactNode }) {
       endFast,
       saveCheckIn,
       skipCheckIn,
+      saveNote,
       pendingCheckIn,
       saveProfile,
       updateReminders,
     }),
-    [data, hydrated, goalHours, selectedPlan, selectPlan, setCustomHours, startFast, endFast, saveCheckIn, skipCheckIn, pendingCheckIn, saveProfile, updateReminders],
+    [data, hydrated, goalHours, selectedPlan, selectPlan, setCustomHours, startFast, endFast, saveCheckIn, skipCheckIn, saveNote, pendingCheckIn, saveProfile, updateReminders],
   );
 
   return <FastingContext.Provider value={value}>{children}</FastingContext.Provider>;

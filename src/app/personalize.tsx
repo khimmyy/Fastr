@@ -13,11 +13,14 @@ import {
   GOAL_OPTIONS,
   recommendPlan,
 } from '../lib/plans';
-import { colors, radius, spacing } from '../lib/theme';
+import { radius, spacing } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
 import { atMinutes, formatDayAndClock, HOUR } from '../lib/time';
 import { useFasting } from '../state/FastingContext';
 
 export default function PersonalizeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { profile, saveProfile } = useFasting();
   const [experience, setExperience] = useState<Experience>(profile?.experience ?? 'beginner');
   const [goal, setGoal] = useState<Goal>(profile?.goal ?? 'health');
@@ -91,6 +94,8 @@ export default function PersonalizeScreen() {
 }
 
 function Option({ label, hint, selected, onPress }: { label: string; hint: string; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="radio"
@@ -111,7 +116,7 @@ function Option({ label, hint, selected, onPress }: { label: string; hint: strin
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   content: { padding: spacing(5), gap: spacing(4), paddingBottom: spacing(12) },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing(2) },
   help: { fontSize: 13, color: colors.muted, marginTop: -spacing(2), marginBottom: spacing(3) },
@@ -134,4 +139,4 @@ const styles = StyleSheet.create({
   resultTimes: { flexDirection: 'row', alignItems: 'center', gap: spacing(2), marginTop: spacing(1) },
   resultTime: { fontSize: 15, fontWeight: '600', color: colors.text },
   disclaimer: { fontSize: 12, color: colors.muted, textAlign: 'center', lineHeight: 18 },
-});
+}));

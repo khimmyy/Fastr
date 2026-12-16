@@ -90,3 +90,4 @@ Data saved by older versions has no `pauseWhenGoalMet`, `moreWhileFasting` or `w
 - 2026-12-13: Keeps 120 days instead of 14; records each day's goal (`goalByDay`); exposes `dailyTotals` for Progress. Add-cup button label shortened.
 - 2026-12-14: Fixed reminders only arriving when the app was open on Android: declares `SCHEDULE_EXACT_ALARM`, shows a prompt to allow it, and reschedules reminders on launch and after it is allowed.
 - 2026-12-14: Smarter reminders: planned as one-off notifications; pause after the daily goal; more often during a fast; "to go" amount in the message; next-reminder status line; suggested goal from body weight (`weightKg`).
+- 2026-12-16: Colors follow the light or dark theme (see [dark mode](dark-mode.md)).

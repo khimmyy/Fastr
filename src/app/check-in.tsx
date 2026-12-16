@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { Button, Card, Chip } from '../components/ui';
 import {
@@ -16,15 +16,18 @@ import {
   suggestPlan,
 } from '../lib/checkIn';
 import { CUSTOM_PLAN_ID } from '../lib/plans';
-import { colors, radius, spacing } from '../lib/theme';
-import { formatShortDuration } from '../lib/time';
-import { useFasting } from '../state/FastingContext';
+import { radius, spacing } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
+import { formatShortDuration, HOUR } from '../lib/time';
+import { NOTE_MAX_LENGTH, useFasting } from '../state/FastingContext';
 
 /**
  * Post-fast check-in, opened with `?id=<fast id>` when a fast ends or from the
  * Fast screen. Three quick questions, then a plan suggestion from recent check-ins.
  */
 export default function CheckInScreen() {
+  const { colors, scheme } = useTheme();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const fasting = useFasting();
   const fast = fasting.history.find((f) => f.id === id) ?? fasting.history[0];
@@ -32,6 +35,7 @@ export default function CheckInScreen() {
   const [hunger, setHunger] = useState<Hunger | null>(fast?.checkIn?.hunger ?? null);
   const [energy, setEnergy] = useState<Energy | null>(fast?.checkIn?.energy ?? null);
   const [feeling, setFeeling] = useState<Feeling | null>(fast?.checkIn?.feeling ?? null);
+  const [note, setNote] = useState(fast?.note ?? '');
   const [saved, setSaved] = useState(false);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -53,11 +57,13 @@ export default function CheckInScreen() {
     if (!complete) return;
     const checkIn: CheckIn = { hunger, energy, feeling, at: Date.now() };
     fasting.saveCheckIn(fast.id, checkIn);
+    fasting.saveNote(fast.id, note);
     setSaved(true);
   };
 
   const skip = () => {
     fasting.skipCheckIn(fast.id);
+    if (note.trim()) fasting.saveNote(fast.id, note);
     close();
   };
 
@@ -66,7 +72,7 @@ export default function CheckInScreen() {
     const history = fasting.history.map((f) =>
       f.id === fast.id ? { ...f, checkIn: { hunger: hunger!, energy: energy!, feeling: feeling!, at: Date.now() } } : f,
     );
-    return <Suggestion history={history} goalHours={fast.goalHours} onDone={close} />;
+    return <Suggestion history={history} goalHours={fast.goalHours} fastHours={duration / HOUR} onDone={close} />;
   }
 
   return (
@@ -102,6 +108,23 @@ export default function CheckInScreen() {
           <Chip key={o.value} label={o.label} selected={feeling === o.value} onPress={() => setFeeling(o.value)} />
         ))}
       </Question>
+      <Card>
+        <Text style={styles.question}>
+          Notes <Text style={styles.optional}>(optional)</Text>
+        </Text>
+        <TextInput
+          accessibilityLabel="Notes about this fast"
+          value={note}
+          onChangeText={setNote}
+          placeholder="What helped, what made it hard, what you ate…"
+          placeholderTextColor={colors.muted}
+          multiline
+          maxLength={NOTE_MAX_LENGTH}
+          keyboardAppearance={scheme}
+          style={styles.noteInput}
+          textAlignVertical="top"
+        />
+      </Card>
 
       <Button label="Save check-in" icon="checkmark" disabled={!complete} onPress={save} />
       <Pressable accessibilityRole="button" onPress={skip} style={styles.skip}>
@@ -112,6 +135,7 @@ export default function CheckInScreen() {
 }
 
 function Question({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <Card>
       <Text style={styles.question}>{title}</Text>
@@ -123,12 +147,16 @@ function Question({ title, children }: { title: string; children: React.ReactNod
 function Suggestion({
   history,
   goalHours,
+  fastHours,
   onDone,
 }: {
   history: ReturnType<typeof useFasting>['history'];
   goalHours: number;
+  fastHours: number;
   onDone: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { profile, planId, selectedPlan, selectPlan } = useFasting();
   const suggestion = suggestPlan(history, goalHours, profile?.experience);
   const currentLabel = planId === CUSTOM_PLAN_ID || !selectedPlan ? `${goalHours}h` : selectedPlan.label;
@@ -174,6 +202,19 @@ function Suggestion({
         </Card>
       )}
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.replace({ pathname: '/meals', params: { hours: fastHours.toFixed(2) } })}
+        style={styles.mealsLink}
+      >
+        <Ionicons name="restaurant-outline" size={20} color={colors.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.mealsTitle}>What to eat now</Text>
+          <Text style={styles.mealsSub}>Meal ideas for breaking a {formatShortDuration(fastHours * HOUR)} fast</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
+
       <Text style={styles.disclaimer}>
         Suggestions are general guidance, not medical advice. If you feel dizzy, faint or unwell while fasting, stop
         and eat.
@@ -182,12 +223,25 @@ function Suggestion({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   content: { padding: spacing(5), gap: spacing(4), paddingBottom: spacing(10) },
   empty: { flex: 1, padding: spacing(5), justifyContent: 'center' },
   summary: { flexDirection: 'row', gap: spacing(3), alignItems: 'flex-start' },
   summaryTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   help: { fontSize: 14, color: colors.muted, marginTop: spacing(1), lineHeight: 20 },
+  optional: { fontSize: 13, fontWeight: '400', color: colors.muted },
+  noteInput: {
+    minHeight: 80,
+    marginTop: spacing(3),
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing(3),
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.text,
+    backgroundColor: colors.background,
+  },
   question: { fontSize: 16, fontWeight: '700', color: colors.text },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing(2), marginTop: spacing(3) },
   skip: { alignSelf: 'center', padding: spacing(2) },
@@ -206,5 +260,17 @@ const styles = StyleSheet.create({
   suggestionTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: colors.text },
   body: { fontSize: 15, color: colors.text, lineHeight: 22, marginTop: spacing(3) },
   basedOn: { fontSize: 12, color: colors.muted, marginTop: spacing(2) },
+  mealsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(3),
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing(4),
+  },
+  mealsTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  mealsSub: { fontSize: 13, color: colors.muted, marginTop: 2 },
   disclaimer: { fontSize: 12, color: colors.muted, textAlign: 'center', lineHeight: 18 },
-});
+}));

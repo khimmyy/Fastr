@@ -7,7 +7,8 @@ import {
   requestExactAlarms,
   rescheduleAllNotifications,
 } from '../lib/notifications';
-import { colors, radius, spacing } from '../lib/theme';
+import { radius, spacing } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
 import { Button } from './ui';
 
 /**
@@ -15,7 +16,10 @@ import { Button } from './ui';
  * approximate alarms, which can arrive late or only once the app is opened.
  * "Allow" opens the "Alarms & reminders" settings screen.
  */
-export function ExactAlarmNotice({ remindersOn, color = colors.primary }: { remindersOn: boolean; color?: string }) {
+export function ExactAlarmNotice({ remindersOn, color: colorProp }: { remindersOn: boolean; color?: string }) {
+  const { colors } = useTheme();
+  const color = colorProp ?? colors.primary;
+  const styles = useStyles();
   const [allowed, setAllowed] = useState(true);
 
   const check = useCallback(async () => {
@@ -59,7 +63,7 @@ export function ExactAlarmNotice({ remindersOn, color = colors.primary }: { remi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   box: {
     backgroundColor: colors.card,
     borderWidth: 1.5,
@@ -70,4 +74,4 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
   body: { fontSize: 14, color: colors.text, marginTop: spacing(2), lineHeight: 20 },
   hint: { fontSize: 12, color: colors.muted, marginTop: spacing(3), textAlign: 'center' },
-});
+}));

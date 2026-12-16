@@ -104,3 +104,75 @@ export function milestones(history: FastRecord[], longestStreak: number, totalHo
     { id: 'water7', title: 'Hydrated', detail: 'Reach your water goal on 7 days', icon: 'water', earned: waterGoalDays >= 7 },
   ];
 }
+
+export type CalendarDay = {
+  /** Local day key, e.g. "2026-12-14". */
+  day: string;
+  /** Day of the month, 1–31. */
+  date: number;
+  /** Fasts that ended on this day, newest first. */
+  fasts: FastRecord[];
+  hours: number;
+  completed: boolean;
+  isToday: boolean;
+  isFuture: boolean;
+};
+
+export type MonthCalendar = {
+  year: number;
+  /** 0 = January. */
+  month: number;
+  /** Rows of 7 cells starting on Sunday; null pads days outside the month. */
+  weeks: (CalendarDay | null)[][];
+  summary: { fastDays: number; completedDays: number; fasts: number; totalHours: number };
+};
+
+/**
+ * One month of fasts for the calendar, credited to the day each fast ended
+ * (same rule as streaks and the weekly chart).
+ */
+export function monthCalendar(history: FastRecord[], year: number, month: number, now = Date.now()): MonthCalendar {
+  const byDay = new Map<string, FastRecord[]>();
+  for (const f of history) {
+    const key = dayKey(f.endAt);
+    byDay.set(key, [...(byDay.get(key) ?? []), f]);
+  }
+  const today = dayKey(now);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells: (CalendarDay | null)[] = Array(new Date(year, month, 1).getDay()).fill(null);
+
+  for (let date = 1; date <= daysInMonth; date++) {
+    const day = dayKey(new Date(year, month, date));
+    const fasts = (byDay.get(day) ?? []).sort((a, b) => b.endAt - a.endAt);
+    cells.push({
+      day,
+      date,
+      fasts,
+      hours: fasts.reduce((sum, f) => sum + (f.endAt - f.startAt) / HOUR, 0),
+      completed: fasts.some(isCompleted),
+      isToday: day === today,
+      isFuture: day > today,
+    });
+  }
+  while (cells.length % 7) cells.push(null);
+
+  const days = cells.filter((c): c is CalendarDay => !!c);
+  return {
+    year,
+    month,
+    weeks: Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7)),
+    summary: {
+      fastDays: days.filter((d) => d.fasts.length > 0).length,
+      completedDays: days.filter((d) => d.completed).length,
+      fasts: days.reduce((sum, d) => sum + d.fasts.length, 0),
+      totalHours: days.reduce((sum, d) => sum + d.hours, 0),
+    },
+  };
+}
+
+/** The month of the oldest fast, as { year, month }, or the current month with no history. */
+export function firstFastMonth(history: FastRecord[], now = Date.now()) {
+  const oldest = history.reduce((min, f) => Math.min(min, f.endAt), now);
+  const d = new Date(oldest);
+  return { year: d.getFullYear(), month: d.getMonth() };
+}

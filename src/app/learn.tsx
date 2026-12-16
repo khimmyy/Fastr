@@ -3,7 +3,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '../lib/theme';
+import { radius, spacing } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
 import { FastingStage, stageById, stageRange, STAGES } from '../lib/stages';
 
 /**
@@ -12,6 +13,7 @@ import { FastingStage, stageById, stageRange, STAGES } from '../lib/stages';
  * person's fast is in now, marked "You are here").
  */
 export default function LearnScreen() {
+  const styles = useStyles();
   const params = useLocalSearchParams<{ stage?: string; current?: string }>();
   const current = stageById(params.current)?.id;
   const [openId, setOpenId] = useState(stageById(params.stage)?.id ?? current ?? STAGES[0].id);
@@ -50,12 +52,14 @@ type CardProps = {
 };
 
 function StageCard({ stage, isOpen, isCurrent, isLast, onPress }: CardProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       {/* Timeline: a dot per stage joined by a line. */}
       <View style={styles.rail}>
         <View style={[styles.dot, isCurrent && styles.dotCurrent]}>
-          <Ionicons name={stage.icon} size={16} color={isCurrent ? '#fff' : colors.primary} />
+          <Ionicons name={stage.icon} size={16} color={isCurrent ? colors.onPrimary : colors.primary} />
         </View>
         {!isLast && <View style={styles.line} />}
       </View>
@@ -100,6 +104,7 @@ function StageCard({ stage, isOpen, isCurrent, isLast, onPress }: CardProps) {
 }
 
 function Section({ title, text }: { title: string; text: string }) {
+  const styles = useStyles();
   return (
     <View style={{ marginBottom: spacing(3) }}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -108,7 +113,7 @@ function Section({ title, text }: { title: string; text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   content: { padding: spacing(5), paddingBottom: spacing(12) },
   intro: { fontSize: 14, color: colors.muted, marginBottom: spacing(4) },
   row: { flexDirection: 'row', gap: spacing(3) },
@@ -151,4 +156,4 @@ const styles = StyleSheet.create({
   tip: { flexDirection: 'row', gap: spacing(2), marginBottom: spacing(2) },
   tipText: { flex: 1, fontSize: 14, color: colors.text, lineHeight: 20 },
   disclaimer: { fontSize: 12, color: colors.muted, textAlign: 'center', lineHeight: 18, marginTop: spacing(3) },
-});
+}));

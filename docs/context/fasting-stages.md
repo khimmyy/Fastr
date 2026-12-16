@@ -47,3 +47,4 @@ None. The content is static and nothing is saved.
 ## Change log
 
 - 2026-12-14: Created. Replaces `fastingPhase` in `src/lib/plans.ts` with `src/lib/stages.ts`, adds the Learn screen and links from the timer.
+- 2026-12-16: Colors follow the light or dark theme (see [dark mode](dark-mode.md)).

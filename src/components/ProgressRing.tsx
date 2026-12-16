@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { colors } from '../lib/theme';
+import { createStyles, useTheme } from '../state/ThemeContext';
 
 type Props = {
   size?: number;
@@ -18,10 +18,14 @@ export function ProgressRing({
   size = 260,
   strokeWidth = 18,
   progress,
-  color = colors.primary,
-  trackColor = colors.track,
+  color: colorProp,
+  trackColor: trackProp,
   children,
 }: Props) {
+  const { colors } = useTheme();
+  const color = colorProp ?? colors.primary;
+  const trackColor = trackProp ?? colors.track;
+  const styles = useStyles();
   const r = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * r;
   const clamped = Math.min(1, Math.max(0, progress));
@@ -49,6 +53,6 @@ export function ProgressRing({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles((colors) => ({
   center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
-});
+}));
